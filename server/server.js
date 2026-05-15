@@ -47,12 +47,6 @@ const aiLimiter = rateLimit({
   message: { error: 'You are using AI features too fast. Please slow down.' }
 });
 
-const scrapingLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 30, // Limit each IP to 30 requests per minute
-  message: { error: 'Search rate limit exceeded. Please slow down.' }
-});
-
 const autocompleteLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 100, // Limit each IP to 100 requests per minute
@@ -64,7 +58,6 @@ app.use('/api/auth/', authLimiter);
 app.use('/api/search/nlp', aiLimiter);
 app.use('/api/search/multimodal', aiLimiter);
 app.use('/chat', aiLimiter);
-app.use('/api/search', scrapingLimiter); // Protects the standard scraping endpoint
 app.use('/notify/send', authLimiter); // Reusing authLimiter (10 per 15 min) for emails
 app.use('/api/search/suggestions', autocompleteLimiter);
 app.use('/api/track/view', autocompleteLimiter);
