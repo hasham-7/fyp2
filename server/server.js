@@ -7,6 +7,7 @@
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
+import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
@@ -32,6 +33,41 @@ const JWT_SECRET = process.env.JWT_SECRET || 'shopsense_secret_dev';
 // ─── Middleware ────────────────────────────────────────────────────────────────
 app.use(cors({ origin: '*', credentials: true }));
 app.use(express.json({ limit: '10mb' }));
+
+// ─── Rate Limiting ─────────────────────────────────────────────────────────────
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // Limit each IP to 10 requests per windowMs
+  message: { error: 'Too many login/signup attempts from this IP, please try again after 15 minutes.' }
+});
+
+const aiLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 20, // Limit each IP to 20 requests per minute
+  message: { error: 'You are using AI features too fast. Please slow down.' }
+});
+
+const scrapingLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // Limit each IP to 30 requests per minute
+  message: { error: 'Search rate limit exceeded. Please slow down.' }
+});
+
+const autocompleteLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 100, // Limit each IP to 100 requests per minute
+  message: { error: 'Too many requests. Please wait a moment.' }
+});
+
+// Apply Rate Limiters
+app.use('/api/auth/', authLimiter);
+app.use('/api/search/nlp', aiLimiter);
+app.use('/api/search/multimodal', aiLimiter);
+app.use('/chat', aiLimiter);
+app.use('/api/search', scrapingLimiter); // Protects the standard scraping endpoint
+app.use('/notify/send', authLimiter); // Reusing authLimiter (10 per 15 min) for emails
+app.use('/api/search/suggestions', autocompleteLimiter);
+app.use('/api/track/view', autocompleteLimiter);
 
 // ─── MongoDB Models ────────────────────────────────────────────────────────────
 const productSchema = new mongoose.Schema({
